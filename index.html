@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>스터디 타이머</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #111111;
+    --muted: #999999;
+    --faint: #e5e5e5;
+    --hair: #eeeeee;
+    --red: #d84040;
+    --green: #2f9e63;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 12px 16px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input { -webkit-user-select: text; user-select: text; }
+  .app { width: 100%; }
+
+  .tabs {
+    display: flex; gap: 16px;
+    align-items: baseline;
+    border-bottom: 1px solid var(--hair);
+    margin-bottom: 14px;
+  }
+  .tabs button {
+    background: none; border: none;
+    color: var(--muted);
+    padding: 0 2px 7px;
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    border-bottom: 1.5px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+  #installBtn {
+    display: none;
+    margin-left: auto;
+    background: none; border: none;
+    color: var(--muted);
+    font-size: 10px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  #installBtn:hover { color: var(--text); }
+
+  .section { margin-bottom: 18px; }
+
+  .label {
+    font-size: 10px; color: var(--muted); font-weight: 500;
+    letter-spacing: 0.4px; margin-bottom: 8px;
+  }
+
+  /* stepper */
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--faint);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .stepper button:active { background: var(--text); color: var(--bg); }
+  .valWrap {
+    display: flex; align-items: baseline; justify-content: center; gap: 3px;
+    min-width: 64px;
+  }
+  .valWrap input {
+    width: 42px;
+    background: none; border: none;
+    border-bottom: 1px solid var(--faint);
+    color: var(--text);
+    font-size: 15px; font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    padding: 2px 0;
+  }
+  .valWrap input:focus { border-bottom-color: var(--text); }
+  .valWrap input::placeholder { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .valWrap span { font-size: 11px; color: var(--muted); }
+
+  /* timer display */
+  .timerBox { text-align: center; padding: 4px 0 0; }
+  .timerBox .who { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .timerBox .time {
+    font-size: 46px; font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .timerBox .time.over { color: var(--red); }
+  .timerBox .sub { font-size: 10px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .timerBox .sub b { font-weight: 600; color: var(--text); }
+  .timerBox .sub b.over { color: var(--red); }
+
+  /* 5-min blocks */
+  .blocks { display: flex; justify-content: center; gap: 4px; margin: 10px 0 0; flex-wrap: wrap; }
+  .blocks .b { width: 14px; height: 2px; background: var(--faint); }
+  .blocks .b.full { background: var(--text); }
+  .blocks .b.part { background: linear-gradient(90deg, var(--text) 50%, var(--faint) 50%); }
+  .blocks .b.overb { background: var(--red); }
+
+  .btnRow { display: flex; gap: 6px; margin-top: 12px; }
+  .btn {
+    flex: 1;
+    padding: 9px 0;
+    border-radius: 6px;
+    border: 1px solid var(--faint);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+  }
+  .btn:active { background: var(--hair); }
+  .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+  .btn.primary:active { opacity: 0.8; }
+  .btn.quiet { border-color: transparent; color: var(--muted); }
+  .btn.quiet:hover { color: var(--red); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+
+  /* records table */
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { padding: 6px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; font-size: 10px; border-bottom: 1px solid var(--hair); }
+  td { border-bottom: 1px solid var(--hair); }
+  tr:last-child td { border-bottom: none; }
+  .pos { color: var(--red); }
+  .neg { color: var(--green); }
+  .totalRow td { font-weight: 600; border-top: 1px solid var(--faint); }
+  .empty { color: var(--muted); text-align: center; padding: 12px 0; font-size: 11px; }
+
+  /* exam setup */
+  .secRow {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .secRow input.nm {
+    flex: 1; min-width: 0;
+    background: none;
+    border: none;
+    border-bottom: 1px solid transparent;
+    color: var(--text);
+    padding: 3px 0;
+    font-size: 12px;
+    outline: none;
+  }
+  .secRow input.nm:focus { border-bottom-color: var(--text); }
+  .secRow .mini { display: flex; align-items: center; gap: 2px; }
+  .secRow .mini button {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--faint);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .secRow .mini button:active { background: var(--text); color: var(--bg); }
+  .secRow .mini input.mVal {
+    width: 26px;
+    background: none; border: none;
+    border-bottom: 1px solid var(--faint);
+    color: var(--text);
+    font-size: 12px; font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    padding: 1px 0;
+  }
+  .secRow .mini input.mVal:focus { border-bottom-color: var(--text); }
+  .secRow .mini .mUnit { font-size: 10px; color: var(--muted); margin-left: 1px; }
+  .secRow .del {
+    width: 20px; height: 20px;
+    border: none; background: transparent;
+    color: var(--faint); font-size: 12px; cursor: pointer;
+  }
+  .secRow .del:hover { color: var(--red); }
+  .addRow {
+    width: 100%;
+    margin-top: 2px;
+    padding: 9px 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .addRow:hover { color: var(--text); }
+  .sumLine {
+    display: flex; justify-content: space-between;
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--faint);
+    font-size: 11px; color: var(--muted);
+  }
+  .sumLine b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .queue { font-size: 10px; color: var(--muted); margin-top: 12px; text-align: center; }
+  .queue b { color: var(--text); font-weight: 600; }
+
+  .hidden { display: none !important; }
+
+  footer { margin-top: 2px; font-size: 9px; color: var(--muted); text-align: center; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs">
+    <button id="tabPm" class="active">문제풀이</button>
+    <button id="tabEx">모의고사</button>
+    <button id="installBtn">설치</button>
+  </div>
+
+  <!-- ===================== 문제풀이 모드 ===================== -->
+  <div id="pmView">
+    <div class="section">
+      <div class="label">문제당 목표 시간</div>
+      <div class="stepper">
+        <button id="pmTgtMinus">−</button>
+        <div class="valWrap">
+          <input id="pmTgtInput" inputmode="numeric" placeholder="없음" maxlength="3">
+          <span>분</span>
+        </div>
+        <button id="pmTgtPlus">＋</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="timerBox">
+        <div class="who" id="pmWho">문제 1</div>
+        <div class="time" id="pmTime">00:00</div>
+        <div class="blocks" id="pmBlocks"></div>
+        <div class="sub">전체 경과 <b id="pmTotal">00:00</b></div>
+      </div>
+      <div class="btnRow">
+        <button class="btn primary" id="pmStartBtn">시작</button>
+        <button class="btn" id="pmLapBtn" disabled>다음 문제</button>
+      </div>
+      <div class="btnRow">
+        <button class="btn" id="pmFinishBtn" disabled>세션 종료</button>
+        <button class="btn quiet" id="pmResetBtn">기록 초기화</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="label">문제별 기록</div>
+      <div id="pmTableWrap"><div class="empty">아직 기록이 없습니다</div></div>
+    </div>
+  </div>
+
+  <!-- ===================== 모의고사 모드 ===================== -->
+  <div id="exView" class="hidden">
+
+    <!-- 설정 화면 -->
+    <div id="exSetup">
+      <div class="section">
+        <div class="label">유형별 배정 시간</div>
+        <div id="exSecList"></div>
+        <button class="addRow" id="exAddBtn">＋ 유형 추가</button>
+        <div class="sumLine"><span>총 시험 시간</span><b id="exTotalPlan">0분</b></div>
+      </div>
+      <button class="btn primary" id="exStartBtn" style="width:100%; padding:11px 0;">시험 시작</button>
+    </div>
+
+    <!-- 진행 화면 -->
+    <div id="exRun" class="hidden">
+      <div class="section">
+        <div class="timerBox">
+          <div class="who" id="exWho">유형</div>
+          <div class="time" id="exTime">00:00</div>
+          <div class="blocks" id="exBlocks"></div>
+          <div class="sub">경과 <b id="exElapsed">00:00</b> · 전체 남음 <b id="exTotalLeft">00:00</b></div>
+        </div>
+        <div class="btnRow">
+          <button class="btn" id="exPauseBtn">일시정지</button>
+          <button class="btn primary" id="exNextBtn">다음 유형</button>
+        </div>
+        <div class="btnRow">
+          <button class="btn quiet" id="exAbortBtn">시험 중단</button>
+        </div>
+        <div class="queue" id="exQueue"></div>
+      </div>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div id="exDone" class="hidden">
+      <div class="section">
+        <div class="label">시험 결과 — 계획 대비 실제</div>
+        <div id="exResultWrap"></div>
+      </div>
+      <button class="btn primary" id="exAgainBtn" style="width:100%; padding:11px 0;">설정으로 돌아가기</button>
+    </div>
+
+  </div>
+
+  <footer>5분마다 알림음 · 목표 시간을 넘기면 빨간색으로 표시</footer>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const MIN = 60000, FIVE = 5 * MIN;
+
+/* ---------- 공용 유틸 ---------- */
+function fmt(ms) {
+  ms = Math.max(0, Math.round(ms / 1000) * 1000);
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  const p = n => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${p(m)}:${p(ss)}` : `${p(m)}:${p(ss)}`;
+}
+function fmtDiff(ms) {
+  const sign = ms >= 0 ? "+" : "−";
+  return sign + fmt(Math.abs(ms));
+}
+
+/* 버튼 길게 누르면 반복 실행 (1분 단위 조정용) */
+function holdable(btn, fn) {
+  let t = null, iv = null;
+  const stop = () => { clearTimeout(t); clearInterval(iv); t = iv = null; };
+  btn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    fn();
+    t = setTimeout(() => { iv = setInterval(fn, 90); }, 450);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
+}
+
+/* ---------- 소리 ---------- */
+let ac = null;
+function tone(freq, start, dur, vol = 0.18, type = "sine") {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ac.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ac.currentTime + start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + start + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(ac.currentTime + start); o.stop(ac.currentTime + start + dur + 0.05);
+}
+function ensureAudio() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === "suspended") ac.resume();
+}
+const sndChime = () => { tone(660, 0, 0.25); tone(880, 0.22, 0.4); };            // 5분 경과
+const sndOver  = () => { tone(880, 0, 0.2, 0.22, "square"); tone(880, 0.28, 0.2, 0.22, "square"); tone(660, 0.56, 0.45, 0.22, "square"); }; // 시간 초과
+const sndLap   = () => { tone(520, 0, 0.12, 0.15); };                            // 랩 기록
+const sndDone  = () => { tone(523, 0, 0.2); tone(659, 0.2, 0.2); tone(784, 0.4, 0.5); }; // 완료
+
+/* ---------- Wake Lock (화면 꺼짐 방지) ---------- */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release(); wakeLock = null;
+    }
+  } catch (e) { /* 배터리 절약 모드 등에서 실패해도 무시 */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && (pm.running || ex.running)) keepAwake(true);
+});
+
+/* ---------- 5분 블록 렌더 ---------- */
+function renderBlocks(el, elapsed, limitMs) {
+  const shown = Math.max(limitMs > 0 ? Math.ceil(limitMs / FIVE) : 0, Math.ceil((elapsed + 1) / FIVE), 1);
+  const over = limitMs > 0 && elapsed > limitMs;
+  let html = "";
+  for (let i = 0; i < Math.min(shown, 24); i++) {
+    const bs = i * FIVE, be = bs + FIVE;
+    let cls = "b";
+    if (elapsed >= be) cls += over && be > limitMs ? " overb" : " full";
+    else if (elapsed > bs) cls += " part";
+    html += `<div class="${cls}"></div>`;
+  }
+  el.innerHTML = html;
+}
+
+/* =====================================================
+   문제풀이 모드
+===================================================== */
+const pm = {
+  running: false, startTs: 0, acc: 0,
+  no: 1, laps: [], targetMin: 0,
+  chimeBlock: 0, overSent: false
+};
+
+function pmLoad() {
+  try {
+    const s = JSON.parse(localStorage.getItem("pm") || "{}");
+    if (s.targetMin != null) pm.targetMin = s.targetMin;
+    if (Array.isArray(s.laps)) { pm.laps = s.laps; pm.no = s.laps.length + 1; }
+  } catch (e) {}
+}
+function pmSave() {
+  localStorage.setItem("pm", JSON.stringify({ targetMin: pm.targetMin, laps: pm.laps }));
+}
+const pmElapsed = () => pm.acc + (pm.running ? Date.now() - pm.startTs : 0);
+const pmTotal = () => pm.laps.reduce((a, l) => a + l.ms, 0) + pmElapsed();
+
+function pmRender() {
+  const e = pmElapsed();
+  const tgt = pm.targetMin * MIN;
+  const over = tgt > 0 && e > tgt;
+  $("#pmWho").textContent = `문제 ${pm.no}`;
+  const t = $("#pmTime");
+  t.textContent = fmt(e);
+  t.classList.toggle("over", over);
+  $("#pmTotal").textContent = fmt(pmTotal());
+  renderBlocks($("#pmBlocks"), e, tgt);
+
+  // 5분 알림
+  const block = Math.floor(e / FIVE);
+  if (pm.running && block > pm.chimeBlock) { pm.chimeBlock = block; sndChime(); }
+  // 목표 초과 알림
+  if (pm.running && over && !pm.overSent) { pm.overSent = true; sndOver(); }
+}
+
+function pmRenderTable() {
+  const wrap = $("#pmTableWrap");
+  if (!pm.laps.length) { wrap.innerHTML = `<div class="empty">아직 기록이 없습니다</div>`; return; }
+  const tgt = l => l.targetMin > 0 ? l.ms - l.targetMin * MIN : null;
+  let rows = pm.laps.map(l => {
+    const d = tgt(l);
+    const dCell = d == null ? "–" : `<span class="${d > 0 ? "pos" : "neg"}">${fmtDiff(d)}</span>`;
+    return `<tr><td>${l.no}</td><td>${fmt(l.ms)}</td><td>${l.targetMin > 0 ? l.targetMin + "분" : "–"}</td><td>${dCell}</td></tr>`;
+  }).join("");
+  const total = pm.laps.reduce((a, l) => a + l.ms, 0);
+  const avg = total / pm.laps.length;
+  rows += `<tr class="totalRow"><td>합계</td><td>${fmt(total)}</td><td colspan="2">평균 ${fmt(avg)}</td></tr>`;
+  wrap.innerHTML = `<table><thead><tr><th>문제</th><th>소요</th><th>목표</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function pmStartPause() {
+  ensureAudio();
+  if (pm.running) {
+    pm.acc = pmElapsed(); pm.running = false;
+    $("#pmStartBtn").textContent = "재개";
+    keepAwake(ex.running);
+  } else {
+    pm.startTs = Date.now(); pm.running = true;
+    $("#pmStartBtn").textContent = "일시정지";
+    $("#pmLapBtn").disabled = false;
+    $("#pmFinishBtn").disabled = false;
+    keepAwake(true);
+  }
+  pmRender();
+}
+function pmLap() {
+  const e = pmElapsed();
+  if (e < 1000) return;
+  sndLap();
+  pm.laps.push({ no: pm.no, ms: e, targetMin: pm.targetMin });
+  pm.no++;
+  pm.acc = 0; pm.startTs = Date.now();
+  pm.chimeBlock = 0; pm.overSent = false;
+  pmSave(); pmRender(); pmRenderTable();
+}
+function pmFinish() {
+  const e = pmElapsed();
+  if (e >= 1000) pm.laps.push({ no: pm.no, ms: e, targetMin: pm.targetMin });
+  pm.running = false; pm.acc = 0; pm.no = pm.laps.length + 1;
+  pm.chimeBlock = 0; pm.overSent = false;
+  $("#pmStartBtn").textContent = "시작";
+  $("#pmLapBtn").disabled = true;
+  $("#pmFinishBtn").disabled = true;
+  keepAwake(ex.running);
+  sndDone();
+  pmSave(); pmRender(); pmRenderTable();
+}
+function pmReset() {
+  if (pm.laps.length && !confirm("문제별 기록을 모두 지울까요?")) return;
+  pm.running = false; pm.acc = 0; pm.no = 1; pm.laps = [];
+  pm.chimeBlock = 0; pm.overSent = false;
+  $("#pmStartBtn").textContent = "시작";
+  $("#pmLapBtn").disabled = true;
+  $("#pmFinishBtn").disabled = true;
+  keepAwake(ex.running);
+  pmSave(); pmRender(); pmRenderTable();
+}
+
+$("#pmStartBtn").onclick = pmStartPause;
+$("#pmLapBtn").onclick = pmLap;
+$("#pmFinishBtn").onclick = pmFinish;
+$("#pmResetBtn").onclick = pmReset;
+holdable($("#pmTgtMinus"), () => { pm.targetMin = Math.max(0, pm.targetMin - 1); pmSave(); pmSyncTgt(); });
+holdable($("#pmTgtPlus"),  () => { pm.targetMin = Math.min(180, pm.targetMin + 1); pmSave(); pmSyncTgt(); });
+$("#pmTgtInput").addEventListener("change", e => {
+  const v = parseInt(e.target.value.replace(/[^0-9]/g, ""), 10);
+  pm.targetMin = isNaN(v) ? 0 : Math.min(180, Math.max(0, v));
+  pmSave(); pmSyncTgt();
+});
+function pmSyncTgt() {
+  const inp = $("#pmTgtInput");
+  if (document.activeElement !== inp) inp.value = pm.targetMin > 0 ? pm.targetMin : "";
+  pm.overSent = false;
+  pmRender();
+}
+
+/* =====================================================
+   모의고사 모드
+===================================================== */
+const ex = {
+  phase: "setup",               // setup | run | done
+  sections: [],                 // {name, min}
+  idx: 0, running: false, startTs: 0, acc: 0,
+  results: [],                  // {name, plannedMin, ms}
+  chimeBlock: 0, overSent: false
+};
+
+function exLoad() {
+  try {
+    const s = JSON.parse(localStorage.getItem("exTemplate") || "null");
+    if (Array.isArray(s) && s.length) { ex.sections = s; return; }
+  } catch (e) {}
+  ex.sections = [
+    { name: "유형 1", min: 20 },
+    { name: "유형 2", min: 25 },
+    { name: "유형 3", min: 15 }
+  ];
+}
+function exSaveTemplate() {
+  localStorage.setItem("exTemplate", JSON.stringify(ex.sections));
+}
+
+/* --- 설정 화면 --- */
+function exRenderSetup() {
+  const list = $("#exSecList");
+  list.innerHTML = ex.sections.map((s, i) => `
+    <div class="secRow" data-i="${i}">
+      <input type="text" class="nm" value="${s.name.replace(/"/g, "&quot;")}" placeholder="유형 이름">
+      <div class="mini">
+        <button class="mMinus">−</button>
+        <input class="mVal" inputmode="numeric" maxlength="3" value="${s.min}">
+        <span class="mUnit">분</span>
+        <button class="mPlus">＋</button>
+      </div>
+      <button class="del">✕</button>
+    </div>`).join("");
+  $("#exTotalPlan").textContent = ex.sections.reduce((a, s) => a + s.min, 0) + "분";
+
+  list.querySelectorAll(".secRow").forEach(row => {
+    const i = +row.dataset.i;
+    const mVal = row.querySelector(".mVal");
+    row.querySelector(".nm").oninput = e => { ex.sections[i].name = e.target.value; exSaveTemplate(); };
+    mVal.addEventListener("change", e => {
+      const v = parseInt(e.target.value.replace(/[^0-9]/g, ""), 10);
+      ex.sections[i].min = isNaN(v) ? 1 : Math.min(300, Math.max(1, v));
+      exSaveTemplate(); exSyncSetupRow(row, i);
+    });
+    holdable(row.querySelector(".mMinus"), () => {
+      ex.sections[i].min = Math.max(1, ex.sections[i].min - 1);
+      exSaveTemplate(); exSyncSetupRow(row, i);
+    });
+    holdable(row.querySelector(".mPlus"), () => {
+      ex.sections[i].min = Math.min(300, ex.sections[i].min + 1);
+      exSaveTemplate(); exSyncSetupRow(row, i);
+    });
+    row.querySelector(".del").onclick = () => {
+      if (ex.sections.length <= 1) return;
+      ex.sections.splice(i, 1); exSaveTemplate(); exRenderSetup();
+    };
+  });
+}
+/* 길게 누르는 동안 행을 다시 그리지 않고 숫자만 갱신 (포인터 이벤트 유지) */
+function exSyncSetupRow(row, i) {
+  const mVal = row.querySelector(".mVal");
+  if (document.activeElement !== mVal) mVal.value = ex.sections[i].min;
+  $("#exTotalPlan").textContent = ex.sections.reduce((a, s) => a + s.min, 0) + "분";
+}
+$("#exAddBtn").onclick = () => {
+  ex.sections.push({ name: `유형 ${ex.sections.length + 1}`, min: 20 });
+  exSaveTemplate(); exRenderSetup();
+};
+
+/* --- 진행 --- */
+const exElapsed = () => ex.acc + (ex.running ? Date.now() - ex.startTs : 0);
+
+function exShowPhase() {
+  $("#exSetup").classList.toggle("hidden", ex.phase !== "setup");
+  $("#exRun").classList.toggle("hidden", ex.phase !== "run");
+  $("#exDone").classList.toggle("hidden", ex.phase !== "done");
+}
+
+function exStart() {
+  ensureAudio();
+  if (!ex.sections.length) return;
+  ex.phase = "run"; ex.idx = 0; ex.results = [];
+  ex.acc = 0; ex.startTs = Date.now(); ex.running = true;
+  ex.chimeBlock = 0; ex.overSent = false;
+  $("#exPauseBtn").textContent = "일시정지";
+  keepAwake(true);
+  exShowPhase(); exRenderRun();
+}
+
+function exRenderRun() {
+  if (ex.phase !== "run") return;
+  const sec = ex.sections[ex.idx];
+  const e = exElapsed();
+  const planned = sec.min * MIN;
+  const remain = planned - e;
+  const over = remain < 0;
+
+  $("#exWho").textContent = `${ex.idx + 1}/${ex.sections.length} · ${sec.name}`;
+  const t = $("#exTime");
+  t.textContent = over ? "＋" + fmt(-remain) : fmt(remain);
+  t.classList.toggle("over", over);
+  $("#exElapsed").textContent = fmt(e);
+
+  const doneMs = ex.results.reduce((a, r) => a + r.ms, 0);
+  const totalPlan = ex.sections.reduce((a, s) => a + s.min, 0) * MIN;
+  const totalLeft = totalPlan - doneMs - e;
+  const tl = $("#exTotalLeft");
+  tl.textContent = totalLeft < 0 ? "＋" + fmt(-totalLeft) : fmt(totalLeft);
+  tl.classList.toggle("over", totalLeft < 0);
+
+  renderBlocks($("#exBlocks"), e, planned);
+
+  $("#exNextBtn").textContent = ex.idx === ex.sections.length - 1 ? "시험 종료" : "다음 유형";
+  const next = ex.sections[ex.idx + 1];
+  $("#exQueue").innerHTML = next
+    ? `다음: <b>${next.name}</b> (${next.min}분)`
+    : "마지막 유형입니다";
+
+  // 5분 알림
+  const block = Math.floor(e / FIVE);
+  if (ex.running && block > ex.chimeBlock) { ex.chimeBlock = block; sndChime(); }
+  // 배정 시간 종료 알림
+  if (ex.running && over && !ex.overSent) { ex.overSent = true; sndOver(); }
+}
+
+function exNext() {
+  const sec = ex.sections[ex.idx];
+  ex.results.push({ name: sec.name, plannedMin: sec.min, ms: exElapsed() });
+  sndLap();
+  if (ex.idx === ex.sections.length - 1) { exFinish(); return; }
+  ex.idx++;
+  ex.acc = 0; ex.startTs = Date.now();
+  ex.chimeBlock = 0; ex.overSent = false;
+  exRenderRun();
+}
+function exPause() {
+  if (ex.running) {
+    ex.acc = exElapsed(); ex.running = false;
+    $("#exPauseBtn").textContent = "재개";
+    keepAwake(pm.running);
+  } else {
+    ex.startTs = Date.now(); ex.running = true;
+    $("#exPauseBtn").textContent = "일시정지";
+    keepAwake(true);
+  }
+}
+function exFinish() {
+  ex.running = false; ex.phase = "done";
+  keepAwake(pm.running);
+  sndDone();
+  exShowPhase(); exRenderResult();
+}
+function exAbort() {
+  if (!confirm("시험을 중단할까요? 지금까지의 기록은 결과에 표시됩니다.")) return;
+  const sec = ex.sections[ex.idx];
+  const e = exElapsed();
+  if (e >= 1000) ex.results.push({ name: sec.name, plannedMin: sec.min, ms: e });
+  exFinish();
+}
+
+function exRenderResult() {
+  const wrap = $("#exResultWrap");
+  if (!ex.results.length) { wrap.innerHTML = `<div class="empty">기록이 없습니다</div>`; return; }
+  let rows = ex.results.map(r => {
+    const d = r.ms - r.plannedMin * MIN;
+    return `<tr><td style="text-align:left">${r.name}</td><td>${r.plannedMin}분</td><td>${fmt(r.ms)}</td><td><span class="${d > 0 ? "pos" : "neg"}">${fmtDiff(d)}</span></td></tr>`;
+  }).join("");
+  const tp = ex.results.reduce((a, r) => a + r.plannedMin, 0);
+  const ta = ex.results.reduce((a, r) => a + r.ms, 0);
+  const td = ta - tp * MIN;
+  rows += `<tr class="totalRow"><td style="text-align:left">합계</td><td>${tp}분</td><td>${fmt(ta)}</td><td><span class="${td > 0 ? "pos" : "neg"}">${fmtDiff(td)}</span></td></tr>`;
+  wrap.innerHTML = `<table><thead><tr><th style="text-align:left">유형</th><th>계획</th><th>실제</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+$("#exStartBtn").onclick = exStart;
+$("#exNextBtn").onclick = exNext;
+$("#exPauseBtn").onclick = exPause;
+$("#exAbortBtn").onclick = exAbort;
+$("#exAgainBtn").onclick = () => { ex.phase = "setup"; exShowPhase(); exRenderSetup(); };
+
+/* ---------- 탭 ---------- */
+function showTab(which) {
+  $("#pmView").classList.toggle("hidden", which !== "pm");
+  $("#exView").classList.toggle("hidden", which !== "ex");
+  $("#tabPm").classList.toggle("active", which === "pm");
+  $("#tabEx").classList.toggle("active", which === "ex");
+}
+$("#tabPm").onclick = () => showTab("pm");
+$("#tabEx").onclick = () => showTab("ex");
+
+/* ---------- 틱 & 탭 제목 ---------- */
+setInterval(() => {
+  if (pm.running) pmRender();
+  if (ex.running) exRenderRun();
+  if (pm.running) document.title = fmt(pmElapsed()) + " · 문제 " + pm.no;
+  else if (ex.running) {
+    const sec = ex.sections[ex.idx];
+    document.title = fmt(Math.abs(sec.min * MIN - exElapsed())) + " · " + sec.name;
+  } else document.title = "스터디 타이머";
+}, 250);
+
+/* ---------- 설치형 앱 창 크기 (스티커 메모 크기) ---------- */
+if (window.matchMedia("(display-mode: standalone)").matches) {
+  // 열릴 때마다 스티커 메모 크기로. 브라우저가 막으면 손으로 줄인 크기가 기억됨.
+  const shrink = () => { try { window.resizeTo(300, 480); } catch (e) {} };
+  shrink();
+  window.addEventListener("load", shrink);
+}
+
+/* ---------- PWA 설치 ---------- */
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("#installBtn").style.display = "block";
+});
+$("#installBtn").onclick = async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $("#installBtn").style.display = "none";
+};
+if (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+}
+
+/* ---------- 초기화 ---------- */
+pmLoad(); pmSyncTgt(); pmRender(); pmRenderTable();
+exLoad(); exRenderSetup(); exShowPhase();
+</script>
+</body>
+</html>

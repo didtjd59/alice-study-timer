@@ -1,0 +1,10 @@
+# 빌드 산출물 (스크립트로 재생성 가능)
+menubar/StudyTimer
+menubar/*.app/
+menubar/*.iconset/
+menubar/AppIcon.icns
+menubar/rabbit_preview.png
+menubar/rabbit_small.png
+menubar/appicon_preview.png
+
+.DS_Store
