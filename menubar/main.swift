@@ -100,8 +100,11 @@ final class TimerModel: ObservableObject {
     }
 
     func tick() {
-        tickDate = Date()
+        // 재생 중이 아니면 화면이 바뀔 일이 없으니 @Published 갱신도 건너뛴다.
+        // (여기서 매번 tickDate를 갱신하면 패널이 닫혀 있어도 SwiftUI가
+        //  계속 재계산을 하게 되어 유휴 상태에서도 CPU를 씀)
         guard running else { return }
+        tickDate = Date()
         let e = elapsed
         let block = Int(e / 300)
         if block > chimeBlock {
@@ -245,8 +248,8 @@ final class ExamModel: ObservableObject {
     }
 
     func tick() {
-        tickDate = Date()
         guard running else { return }
+        tickDate = Date()
         let e = elapsed
         let block = Int(e / 300)
         if block > chimeBlock {
@@ -577,6 +580,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var panel: KeyPanel!
     var timer: Timer?
     var clickMonitor: Any?
+    private var lastTitleText: String?
+    private var lastTitleOver = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -604,7 +609,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
 
-        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+        // 화면에 보이는 시간 표시는 초 단위라 0.5초마다 깨울 필요가 없다.
+        // 1초 간격으로 줄여 타이머 firing 횟수를 절반으로 줄인다.
+        let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.model.tick()
             self?.exam.tick()
             self?.updateTitle()
@@ -628,6 +635,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             text = fmt(model.elapsed)
             over = model.isOver
         }
+
+        // 표시할 내용이 실제로 바뀐 경우에만 NSAttributedString을 새로 만든다.
+        // (매초 같은 문자열을 다시 그리면 불필요한 레이아웃/그리기 비용이 든다)
+        guard text != lastTitleText || over != lastTitleOver else { return }
+        lastTitleText = text
+        lastTitleOver = over
 
         if let text {
             btn.attributedTitle = NSAttributedString(string: text, attributes: [

@@ -718,15 +718,23 @@ $("#tabPm").onclick = () => showTab("pm");
 $("#tabEx").onclick = () => showTab("ex");
 
 /* ---------- 틱 & 탭 제목 ---------- */
+// 화면 표시는 초 단위라 250ms마다 깨울 필요가 없다. 1초 간격이면
+// 눈에 보이는 차이 없이 타이머 콜백 횟수를 1/4로 줄일 수 있다.
+let lastTitle = null;
+function setTitle(t) {
+  if (t === lastTitle) return; // 같은 문자열이면 DOM(title) 갱신 생략
+  lastTitle = t;
+  document.title = t;
+}
 setInterval(() => {
-  if (pm.running) pmRender();
-  if (ex.running) exRenderRun();
-  if (pm.running) document.title = fmt(pmElapsed()) + " · 문제 " + pm.no;
-  else if (ex.running) {
+  if (!pm.running && !ex.running) { setTitle("스터디 타이머"); return; }
+  if (pm.running) { pmRender(); setTitle(fmt(pmElapsed()) + " · 문제 " + pm.no); }
+  if (ex.running) {
+    exRenderRun();
     const sec = ex.sections[ex.idx];
-    document.title = fmt(Math.abs(sec.min * MIN - exElapsed())) + " · " + sec.name;
-  } else document.title = "스터디 타이머";
-}, 250);
+    setTitle(fmt(Math.abs(sec.min * MIN - exElapsed())) + " · " + sec.name);
+  }
+}, 1000);
 
 /* ---------- 설치형 앱 창 크기 (스티커 메모 크기) ---------- */
 if (window.matchMedia("(display-mode: standalone)").matches) {
